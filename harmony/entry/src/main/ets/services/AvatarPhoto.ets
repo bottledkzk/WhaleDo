@@ -42,13 +42,17 @@ export class AvatarPhoto {
       const bytes=await packer.packing(pixels,{format:'image/jpeg',quality:maxDimension>512?85:90});
       const name=`whaletodo-avatar-${owner}-${Date.now()}.jpg`;
       const path=`${context.getApplicationContext().filesDir}/${name}`;
-      const output=fs.openSync(path,fs.OpenMode.CREATE|fs.OpenMode.READ_WRITE|fs.OpenMode.TRUNC);
+      const output:fs.File=await fs.open(path,fs.OpenMode.CREATE|fs.OpenMode.READ_WRITE|fs.OpenMode.TRUNC);
       try{
-        let offset=0;
-        while(offset<bytes.byteLength){const count=fs.writeSync(output.fd,bytes.slice(offset));if(count<=0){throw new Error('图片保存失败');}offset+=count;}
-        fs.fsyncSync(output.fd);
-      }catch{try{fs.unlinkSync(path);}catch{}throw new Error('图片保存失败');}
-      finally{fs.closeSync(output);}
+        let offset:number=0;
+        while(offset<bytes.byteLength){
+          const count:number=await fs.write(output.fd,offset===0?bytes:bytes.slice(offset));
+          if(count<=0){throw new Error('图片保存失败');}
+          offset+=count;
+        }
+        await fs.fsync(output.fd);
+      }catch{try{await fs.unlink(path);}catch{}throw new Error('图片保存失败');}
+      finally{await fs.close(output);}
       return name;
     }finally{
       try{await packer?.release();}catch{}
